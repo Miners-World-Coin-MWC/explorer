@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const H = require('../js/halving.js');
 
 const N = 300000;
-const MILESTONES = [10000, 5000, 1000, 500, 100, 10];
+const MILESTONES = [50000, 25000, 10000, 5000, 1000, 500, 100, 10];
 const ROLE_ID = '1467596681989193790';
 const CONTENT = `<@&${ROLE_ID}>`;
 const TIMESTAMP = '2026-12-11T12:34:56.789Z';
@@ -70,7 +70,7 @@ test('exports the shared constants and required functions without aliases', () =
   assert.equal(H.DISCORD_ROLE_ID, ROLE_ID);
   assert.equal(typeof H.DISCORD_ROLE_ID, 'string');
   assert.deepEqual(H.HALVING_MILESTONES, MILESTONES);
-  assert.equal(H.HALVING_MILESTONES.length, 6);
+  assert.equal(H.HALVING_MILESTONES.length, 8);
   assert.equal(typeof H.validateHeight, 'function');
   assert.equal(typeof H.getHalvingState, 'function');
   assert.equal(typeof H.eventKey, 'function');
@@ -129,6 +129,8 @@ test('required pure halving boundaries: remaining, target, progress, cycle', () 
 
 test('specific halving checkpoint heights and estimated duration', () => {
   const checkpoints = [
+    [250000, 50000, '300000:50000'],
+    [275000, 25000, '300000:25000'],
     [290000, 10000, '300000:10000'],
     [295000, 5000, '300000:5000'],
     [299000, 1000, '300000:1000'],
@@ -224,6 +226,8 @@ test('checkpoint targets use h + remaining and keys are unique per halving', () 
 
 test('exact checkpoint heights return their own checkpoint, not a neighboring milestone', () => {
   const exact = [
+    [250000, '300000:50000'],
+    [275000, '300000:25000'],
     [290000, '300000:10000'],
     [295000, '300000:5000'],
     [299000, '300000:1000'],
@@ -318,7 +322,9 @@ test('approaching checkpoints are emitted only when remaining > 0; no approachin
 
 test('no event before remaining <= milestone; no retroactive older halving; no duplicate keys', () => {
   assert.deepEqual(H.getDueAlerts(1, []), []);
-  assert.deepEqual(H.getDueAlerts(289999, []), []);
+  // remaining = 10001: 50,000 and 25,000 are due (remaining <= milestone) and recover on a fresh check;
+  // 10,000 is not yet due (10001 > 10000).
+  assert.deepEqual(keysFor(H.getDueAlerts(289999, [])), ['300000:50000', '300000:25000']);
   assert.ok(!keysFor(H.getDueAlerts(290001, ['300000:10000'])).includes('300000:10000'));
   assert.ok(keysFor(H.getDueAlerts(290001)).includes('300000:10000'));
   assert.ok(!keysFor(H.getDueAlerts(300000, ['300000:halving'])).includes('300000:halving'));
@@ -592,7 +598,7 @@ test('no @everyone, @here, user mentions, other roles, secrets, or injected HTML
 });
 
 test('payload event uses exactly contracted fields and no invented aliases', () => {
-  const event = H.getDueAlerts(290000)[0];
+  const event = H.getDueAlerts(290000).find((item) => item.milestone === 10000);
   assert.deepEqual(event, approachingEvent());
   assert.ok(!('halvingBlock' in event));
   assert.ok(!('actualBlocksRemaining' in event));

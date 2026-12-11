@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const H = require('../js/halving.js');
 
 const API_INFO_URL = 'https://api.minersworld.org/info';
@@ -25,7 +26,8 @@ async function fetchCurrentHeight(fetchImpl = fetch) {
 
     let data;
     try { data = await response.json(); } catch { throw new TypeError('MWC API returned malformed JSON'); }
-    if (!data || typeof data !== 'object' || Array.isArray(data) || data.error != null || !data.result || typeof data.result !== 'object') {
+    if (!data || typeof data !== 'object' || Array.isArray(data) ||
+        data.error != null || !data.result || typeof data.result !== 'object') {
         throw new TypeError('MWC API returned an invalid response');
     }
 
@@ -82,15 +84,49 @@ async function readState(stateFile = STATE_FILE) {
 
 async function writeState(stateFile, state) {
     const checked = validateState(state);
-    const tempFile = stateFile + '.tmp';
+    // Unique temp name per write so concurrent runs never collide on a shared
+    // `.tmp` file; atomic rename then publishes the merged state.
+    const tmpFile = stateFile + '.tmp-' + process.pid + '-' + crypto.randomBytes(8).toString('hex');
     await fs.promises.mkdir(path.dirname(stateFile), { recursive: true });
     try {
-        await fs.promises.writeFile(tempFile, JSON.stringify(checked, null, 2) + '\n', 'utf8');
-        await fs.promises.rename(tempFile, stateFile);
+        await fs.promises.writeFile(tmpFile, JSON.stringify(checked, null, 2) + '\n', 'utf8');
+        await fs.promises.rename(tmpFile, stateFile);
     } catch (error) {
-        try { await fs.promises.unlink(tempFile); } catch { /* temporary file may not exist */ }
+        try { await fs.promises.unlink(tmpFile); } catch { /* temporary file may not exist */ }
         throw error;
     }
+}
+
+// Serializes concurrent run() calls within this process so two callers cannot
+// read the same state, post the same checkpoint, and overwrite each other's
+// persisted keys. Cross-process runs (separate workflow invocations) are
+// serialized by the GitHub Actions concurrency group.
+const runLocks = new Map();
+
+function drainLock(lock) {
+    if (lock.busy || lock.queue.length === 0) return;
+    const item = lock.queue.shift();
+    lock.busy = true;
+    Promise.resolve().then(() => item.task()).then(item.resolve, item.reject).finally(() => {
+        lock.busy = false;
+        drainLock(lock);
+    });
+}
+
+async function withRunLock(stateFile, task) {
+    let lock = runLocks.get(stateFile);
+    if (!lock) { lock = { busy: false, queue: [] }; runLocks.set(stateFile, lock); }
+    if (!lock.busy) {
+        lock.busy = true;
+        try { return await task(); }
+        finally {
+            lock.busy = false;
+            drainLock(lock);
+        }
+    }
+    return new Promise((resolve, reject) => {
+        lock.queue.push({ resolve, reject, task });
+    });
 }
 
 async function run(options = {}) {
@@ -98,25 +134,37 @@ async function run(options = {}) {
     const stateFile = options.stateFile || STATE_FILE;
     const webhookUrl = options.webhookUrl === undefined ? process.env[WEBHOOK_URL_ENV] : options.webhookUrl;
     const now = options.now || (() => new Date().toISOString());
-    const state = await readState(stateFile);
-    const notified = new Set(state.notified);
-    const currentHeight = options.currentHeight === undefined
-        ? await fetchCurrentHeight(fetchImpl)
-        : H.validateHeight(options.currentHeight);
-    const due = H.getDueAlerts(currentHeight, Array.from(notified));
-    const sent = [];
 
-    if (due.length === 0) return { sent, skipped: [] };
-    if (typeof webhookUrl !== 'string' || webhookUrl.trim() === '') throw new TypeError(WEBHOOK_URL_ENV + ' is required when checkpoints are due');
+    return withRunLock(stateFile, async () => {
+        const currentHeight = options.currentHeight === undefined
+            ? await fetchCurrentHeight(fetchImpl)
+            : H.validateHeight(options.currentHeight);
 
-    for (const event of due) {
-        const payload = H.buildDiscordPayload(event, now());
-        await postDiscord(payload, webhookUrl, fetchImpl);
-        notified.add(event.key);
-        await writeState(stateFile, { version: 1, notified: Array.from(notified) });
-        sent.push(event.key);
-    }
-    return { sent, skipped: [] };
+        const state = await readState(stateFile);
+        const notified = new Set(state.notified);
+        const due = H.getDueAlerts(currentHeight, Array.from(notified));
+        const sent = [];
+
+        if (due.length === 0) return { sent, skipped: [] };
+        if (typeof webhookUrl !== 'string' || webhookUrl.trim() === '') throw new TypeError(WEBHOOK_URL_ENV + ' is required when checkpoints are due');
+
+        for (const event of due) {
+            // Re-read latest state and re-filter: a concurrent run may already
+            // have persisted this key since `due` was computed.
+            const latest = await readState(stateFile);
+            if (new Set(latest.notified).has(event.key)) continue;
+
+            const payload = H.buildDiscordPayload(event, now());
+            await postDiscord(payload, webhookUrl, fetchImpl);
+
+            // Persist only after Discord confirms creation. Merge with the
+            // latest state so keys added by a concurrent run are not lost.
+            const merged = new Set([...latest.notified, event.key]);
+            await writeState(stateFile, { version: 1, notified: Array.from(merged) });
+            sent.push(event.key);
+        }
+        return { sent, skipped: [] };
+    });
 }
 
 async function main() {

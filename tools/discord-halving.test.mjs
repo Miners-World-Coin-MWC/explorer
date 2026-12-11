@@ -159,7 +159,7 @@ test('run reads live height when currentHeight is not injected', async () => {
 });
 
 test('run sends approaching checkpoint payload', async () => {
-    const temp = await tempState(JSON.stringify({ version: 1, notified: ['300000:10000', '300000:5000', '300000:1000', '300000:500', '300000:100'] }));
+    const temp = await tempState(JSON.stringify({ version: 1, notified: ['300000:50000', '300000:25000', '300000:10000', '300000:5000', '300000:1000', '300000:500', '300000:100'] }));
     let posted;
     try {
         const result = await run({
@@ -201,7 +201,7 @@ test('429 at halving leaves key unsent and retries successfully without replayin
 });
 
 test('partial success is persisted when a later event fails; failed event retries without resending saved keys', async () => {
-    const prefilled = ['600000:10000', '600000:5000', '600000:1000', '600000:500', '300000:halving'];
+    const prefilled = ['600000:50000', '600000:25000', '600000:10000', '600000:5000', '600000:1000', '600000:500', '300000:halving'];
     const temp = await tempState(JSON.stringify({ version: 1, notified: prefilled }));
     // At h=599999, only 600000:100 + 600000:10 are unsent among events for target 600000;
     // 300000:halving is already persisted and other 600000 checkpoints are prefilled.
@@ -224,5 +224,33 @@ test('partial success is persisted when a later event fails; failed event retrie
         saved = (await readState(temp.file)).notified;
         assert.ok(saved.includes('600000:10'));
         assert.equal(retrySent.length, 1); // only failed event; 600000:100 not replayed
+    } finally { await cleanup(temp); }
+});
+
+test('concurrent run() calls serialize and do not duplicate or lose keys', async () => {
+    const temp = await tempState();
+    const sent = [];
+    try {
+        const options = { currentHeight: 300000, stateFile: temp.file, webhookUrl: WEBHOOK, now: () => TIMESTAMP };
+        const fake = async (url, optionsArg) => {
+            if (String(url).startsWith('https://discord.example/')) {
+                sent.push(JSON.parse(optionsArg.body));
+                return discordOk();
+            }
+            throw new Error('unexpected API call');
+        };
+        // Fire two concurrent runs against the same state file; only the halving
+        // event should be posted once and persisted exactly once.
+        const [first, second] = await Promise.all([
+            run({ ...options, fetchImpl: fake }),
+            run({ ...options, fetchImpl: fake }),
+        ]);
+        assert.deepEqual(first.sent, ['300000:halving']);
+        assert.deepEqual(second.sent, []);
+        assert.equal(sent.length, 1);
+        assert.equal(sent[0].content, '<@&1467596681989193790>');
+        assert.deepEqual((await readState(temp.file)).notified, ['300000:halving']);
+        // A third run now finds nothing due.
+        assert.deepEqual((await run({ ...options, fetchImpl: fake })).sent, []);
     } finally { await cleanup(temp); }
 });
