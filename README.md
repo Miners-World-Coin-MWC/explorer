@@ -45,6 +45,35 @@ node tools/test-gameasset.mjs           # unit tests incl. live chain fixtures +
 node tools/integration-gameasset.mjs    # live chain + live registry end-to-end
 ```
 
+## MWC reward halving + Discord checkpoints
+
+The existing home page shows a live **MWC reward-halving countdown** on mainnet MWC. It reads `GET https://api.minersworld.org/info`, uses `result.blocks`, and counts toward every **300,000-block** halving. The time remaining is approximate at MWC's **120-second target block time**, not a guaranteed wall-clock timestamp. Invalid chain data and API errors are shown instead of `0`. Testnet shows a mainnet-only message.
+
+Discord checkpoints are sent when blocks remaining before halving reaches **50,000**, **25,000**, **10,000**, **5,000**, **1,000**, **500**, **100**, **10**, or **0 (the halving block)**. Each event is an embedded Discord message pinging role **`1467596681989193790`**; no other mentions are allowed. The webhook secret is read only from **`DISCORD_WEBHOOK_URL`** and must never be committed.
+
+### Discord + GitHub Actions setup
+
+1. In Discord, create an **Incoming Webhook** for the intended server/channel. Do not paste its URL into chat, source, logs, or workflow YAML.
+2. Ensure role `1467596681989193790` exists, is **mentionable** (or permits bot mentions), and that the webhook can mention roles and send embeds. The webhook user needs permission in the channel; recipients can adjust their own Discord notification preferences.
+3. Add the webhook URL as a GitHub repository **Actions secret named `DISCORD_WEBHOOK_URL`**. Scheduled checks run on `main`, so enable the workflow there. Branch protection may require a separate approved persistence strategy; this workflow does not weaken it.
+4. `.github/workflows/halving-discord.yml` runs every **five minutes** (`*/5 * * * *`) and supports **Run workflow** (`workflow_dispatch`). GitHub schedules can be delayed or dropped and this is not exact real-time delivery; its five-minute minimum does not guarantee checkpoint-time delivery. Inactive-repo scheduling restrictions also apply.
+
+Durable state is `data/halving-discord-state.json`, shape `{ "version": 1, "notified": [] }`. Event keys are `targetHeight:milestone`, where milestone is `50000`, `25000`, `10000`, `5000`, `1000`, `500`, `100`, `10`, or `halving`. An event is appended only after Discord confirms creation; later saves retain earlier keys. Successfully delivered keys in a run are saved even if a later checkpoint fails. The workflow commits changed state to `main`, uses `concurrency`, rebases, and only pushes if changed. Runs recover currently due unsent checkpoints in the current halving; saved keys are not replayed, older halvings are not retroactively emitted, and block `0` emits nothing.
+
+**Reliability:** delivery + persistence is at-least-once, not exactly-once. Discord `429`, `5xx`, timeouts, other request failures, invalid Discord responses, scheduler outages, and failed state persistence leave events for a later check. An event can be posted but its key not saved if Discord accepted it and persistence then failed; a later check can repost it. There is no in-run `Retry-After` / `retry_after`, exponential retry, or claim of guaranteed delivery. No webhook secret or Discord payload secret is added to repo state.
+
+### Verify
+
+```bash
+node tools/test-gameasset.mjs
+node --test tools/test-halving.mjs tools/discord-halving.test.mjs tools/test-display-halving.mjs tools/test-display-home-halving.mjs
+node --check js/halving.js
+node --check js/displayHalving.js
+node --check tools/discord-halving.js
+```
+
+Serve the unchanged static site with `python -m http.server`, open `http://127.0.0.1:8000`, and check the **MWC reward halving** card on mainnet, approximate countdown, progress, invalid/API-error states, light/dark, responsive layout, and console. Shared `formatDuration(0) === '0s'`, local countdown `left===0` shows `Waiting for halving block…`, and **`Halving block reached`** requires actual `remainingBlocks === 0`, not only the local estimate reaching zero. Unit tests inject fake API/Discord responses; no real Discord message is sent. A real test POST requires explicitly authorized test-webhook access.
+
 ## What changed in this version
 - New design system in `css/style.css` (tokens for dark/light, one accent colour, Inter + JetBrains Mono)
 - Cleaner navigation (Wallets / Network / Ecosystem / API), network switcher pill, theme toggle that

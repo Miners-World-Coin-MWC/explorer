@@ -1,0 +1,47 @@
+name: MWC halving Discord alerts
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mwc-halving-discord
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Update local main
+        id: update
+        run: git pull --rebase origin main
+      - name: Check halving checkpoints
+        id: check
+        if: success()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node tools/discord-halving.js
+      - name: Persist notified checkpoints
+        if: always() && steps.update.outcome == 'success' && !cancelled()
+        run: |
+          set -euo pipefail
+          git add data/halving-discord-state.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "MWC Halving Bot"
+          git config user.email "mwc-halving-bot@users.noreply.github.com"
+          git commit -m "chore: update MWC halving checkpoints"
+          git push origin HEAD:main

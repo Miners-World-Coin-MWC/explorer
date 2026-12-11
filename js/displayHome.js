@@ -1,7 +1,16 @@
 function displayHome() {
     networkInfo().then(function(data) {
-        var height = data.result.blocks
+        if (data.error != null) throw new Error(data.error)
+        var height = data.result ? data.result.blocks : undefined
         var display_height = Number($('#blocks-table tbody tr[data-height]').first().attr('data-height'))
+
+        if (typeof renderHalvingHeight === 'function') {
+            if (typeof getApi === 'function' && getApi()['ticker'] == 'MWC') {
+                var halvingHeightValid = typeof height == 'number' && Number.isSafeInteger(height) && height >= 0
+                if (halvingHeightValid) renderHalvingHeight(height)
+                else if (typeof renderHalvingError === 'function') renderHalvingError('Invalid chain height.')
+            } else if (typeof renderHalvingError === 'function') renderHalvingError('MWC mainnet halving countdown; switch to Main Network (MWC).')
+        }
 
         if (typeof fiatNetworkChanged === 'function') fiatNetworkChanged()
         setSupply(data.result.supply)
@@ -56,6 +65,7 @@ function displayHome() {
             })
         }
     }).catch(function() {
+        if (typeof renderHalvingError === 'function') renderHalvingError('Chain data unavailable; retrying automatically…')
         $('#blocks-table tbody .skeleton-row').first().closest('tbody').html(
             '<tr class="skeleton-row"><td colspan="4" class="text-center text-muted py-4">Could not reach the API. Retrying automatically…</td></tr>'
         )

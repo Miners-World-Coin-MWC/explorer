@@ -192,6 +192,28 @@
 					</div>
 				</div>
 
+				<section class="card mb-3 halving-card" id="halving-card" aria-labelledby="halving-title">
+					<div class="card-header">
+						<span id="halving-title">MWC reward halving</span>
+						<span class="pill">Every 300,000 blocks</span>
+					</div>
+					<div class="card-body">
+						<p class="halving-status" id="halving-status" aria-live="polite">Loading chain data…</p>
+						<div class="halving-countdown" id="halving-time" role="timer" aria-live="polite" aria-atomic="true">–</div>
+						<div class="halving-grid">
+							<div class="halving-stat"><span class="halving-stat-label">Blocks remaining</span><strong id="halving-remaining">–</strong></div>
+							<div class="halving-stat"><span class="halving-stat-label">Current block</span><strong id="halving-current">–</strong></div>
+							<div class="halving-stat"><span class="halving-stat-label">Halving block</span><strong id="halving-target">–</strong></div>
+							<div class="halving-stat"><span class="halving-stat-label">Progress</span><strong id="halving-percent">–</strong></div>
+						</div>
+						<div class="halving-progress" id="halving-progress" role="progressbar" aria-label="Progress through current halving period" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+							<div class="halving-progress-bar" id="halving-progress-bar"></div>
+						</div>
+						<p class="halving-footnote">Estimated time uses MWC’s 120-second target block time; actual blocks vary. Checkpoints: 50k · 25k · 10k · 5k · 1k · 500 · 100 · 10 · halving.</p>
+						<p class="halving-footnote">Live source: <code>api.minersworld.org/info</code></p>
+					</div>
+				</section>
+
 								<div id="burn-recent-card" class="card mb-3 d-none">
 					<div class="card-header burn-head">
 						<span><i class="fa-solid fa-fire"></i> Latest burns</span>
@@ -361,6 +383,8 @@
 		<script src="js/displaySupply.js"></script>
 		<script src="js/displayBurn.js"></script>
 		<script src="js/displayLatestTx.js"></script>
+		<script src="js/halving.js"></script>
+		<script src="js/displayHalving.js"></script>
 		<script src="js/displayHome.js"></script>
 		<script src="js/amountFormat.js"></script>
 		<script src="js/timeFormat.js"></script>
