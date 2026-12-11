@@ -1415,3 +1415,18 @@ body.light .latest-tx-block { color: #b45309; }
 }
 .ga-k { min-width: 130px; opacity: 0.6; flex-shrink: 0; }
 .ga-v { word-break: break-all; }
+
+/* MWC halving countdown */
+.halving-card .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.halving-status { color: var(--text-muted); margin: 0 0 10px; font-size: 13px; overflow-wrap: anywhere; }
+.halving-countdown { color: var(--text-main); font-family: var(--font-mono); font-size: clamp(20px, 4vw, 30px); font-variant-numeric: tabular-nums; line-height: 1.25; margin-bottom: 16px; overflow-wrap: anywhere; }
+.halving-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.halving-stat { min-width: 0; padding: 10px; background: var(--bg-elev); border: 1px solid var(--border-soft); border-radius: var(--radius); }
+.halving-stat-label { display: block; color: var(--text-muted); font-size: 11px; margin-bottom: 5px; }
+.halving-stat strong { display: block; color: var(--text-main); font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.halving-progress { width: 100%; height: 10px; overflow: hidden; background: var(--bg-elev); border: 1px solid var(--border-soft); border-radius: 999px; }
+.halving-progress-bar { width: 0; height: 100%; background: var(--accent); border-radius: inherit; }
+.halving-footnote { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin: 10px 0 0; overflow-wrap: anywhere; }
+.halving-footnote code { color: var(--text-main); }
+@media (max-width: 768px) { .halving-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .halving-grid { grid-template-columns: minmax(0, 1fr); } }
