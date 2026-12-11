@@ -23,7 +23,7 @@
 - `eventKey = `${targetHeight}:${milestoneKey}``; `milestoneKey` numeric milestone or `halving`; no event at block `0`.
 - Scheduled `halving` uses `lastCompletedHalvingHeight = floor(h / N) * N`; emit if `> 0`, key unsent; at `h=300000`, `targetHeight=300000`; at `h=300001`, `lastCompletedHalvingHeight=300000`. Do not emit at `h=0`.
 - At `h=300000`, emit only unsent `halving`, not re-emit earlier checkpoints. Approaching checkpoints are emitted only when `remaining > 0`.
-- `formatDuration` accepts nonnegative finite integer seconds and renders deterministic duration; `estimatedSecondsRemaining = remaining * 120`; clearly label approximate 120s/block.
+- `formatDuration` accepts nonnegative finite integer seconds; `formatDuration(0)='0s'`; positive durations render `Dd HH:mm:ss`; `estimatedSecondsRemaining = remaining * 120`; clearly label approximate 120s/block.
 - Discord `content = "<@&1467596681989193790>"`.
 - Discord `embeds` array; embed title/description/fields/color/timestamp; current title `MWC halving in ${blocksRemaining} blocks`, halving title `MWC halving block reached`; no `@everyone`, `@here`, user mentions, other roles; no optional extras.
 - Discord `allowed_mentions = { parse: [], roles: ["1467596681989193790"] }`.
@@ -232,8 +232,8 @@ Add tests named:
   - `halving emits at h=600000 target=600000; old key does not suppress new key`
   - `h=0 emits nothing; h=1 no checkpoints`
   - `lastCompletedHalvingHeight` `0,299999→0;300000→300000;300001→300000;599999→300000;600000→600000`
-  - invalid `-1`, `1.5`, `NaN`, `Infinity`, `-Infinity`, `'300000'`, `null`, `undefined`, `Number.MAX_SAFE_INTEGER + 1`, `Number.MAX_SAFE_INTEGER`; reject if derived target cannot be represented safely. Policy for MAX_SAFE chooses reject unsafe derived; don’t weaken test.
-  - `formatDuration(0)='0s'`, `1`, `59`, `60`, `61`, `3599`, `3600`, `86400`, `90061`, `120000`, `57562000`; invalid negative/fractional/infinite rejected; no hard-coded Sugarchain `+691200`.
+  - invalid `-1`, `1.5`, `NaN`, `Infinity`, `-Infinity`, `'300000'`, `null`, `undefined`, `Number.MAX_SAFE_INTEGER + 1`; `validateHeight(Number.MAX_SAFE_INTEGER)` accepts a safe height; `getHalvingState(Number.MAX_SAFE_INTEGER)` rejects when `h + remaining` cannot remain safe; don’t weaken test.
+  - `formatDuration(0)='0s'`, positive duration output `Dd HH:mm:ss`; test `1`, `59`, `60`, `61`, `3599`, `3600`, `86400`, `90061`, `120000`, `57562000`; invalid negative/fractional/infinite rejected; no hard-coded Sugarchain `+691200`.
   - `remaining * 120`, not Sugarchain `remaining * 5 + 691200`.
   - payload `content`, `embeds.length=1`, title, description, fields values, `color`, injected `timestamp`, footer, `allowed_mentions`, no `@everyone`, `@here`, no user/other roles, no secret; checkpoint actual remaining vs `milestone`, e.g. `milestone=10000`, `blocksRemaining=9980`, title uses actual `9980`, checkpoint field says `10000` checkpoint, not falsely title `10,000`.
   - payload approaching `milestone=10000`, `milestoneKey='10000'`, `targetHeight=300000`, `currentHeight=290000`, `blocksRemaining=10000`, `kind='approaching'`.
@@ -424,16 +424,17 @@ var halvingTimer = null;
 function setText(id,value){ $('#'+id).text(value); }
 function renderTick() {
  if (!$('#halving-card').length || !halvingHasData) return
- if halvingRemainingBlocks===0 { time='Halving block reached'; status=...; return; }
+ if (halvingRemainingBlocks===0) { setText('halving-time','Halving block reached'); /* status already set */ return; }
  var elapsed = halvingLastFetchedAt===null ? 0 : Math.max(0,(Date.now()-halvingLastFetchedAt)/1000);
  var left=Math.max(0,halvingEstimatedSeconds-elapsed);
- setText('halving-time', H.formatDuration(Math.ceil(left))) // formatDuration requires integer; use Math.ceil.
+ if (left===0) { setText('halving-time','Waiting for halving block…'); return; }
+ setText('halving-time', H.formatDuration(Math.ceil(left))) // integer seconds required; Math.ceil(left).
  ...
 }
 ```
-`formatDuration` accepts integer; `Math.ceil(left)`. 
-When `left===0`, show `Checking chain…` not `0s`? If halving not marked remaining=0 at initial remaining>0 but estimated local timer expires, show `Waiting for halving block…`, not claim halving. Keep `0s`. Requirement countdown. But `formatDuration(0)` test. Use `formatDuration(Math.ceil(left))`. 
-When `remainingBlocks===0`, `halving-time` `Halving block reached`, `halving-status` `Halving block reached`. 
+`formatDuration` accepts integer; `Math.ceil(left)`. `left` is always `>=0`. `formatDuration(0)='0s'` is tested separately; when local estimated `left===0`, show `Waiting for halving block…`, not `0s`.
+Claim `Halving block reached` only when actual chain `remainingBlocks===0` (`halvingRemainingBlocks===0`); `renderHalvingHeight(remaining=0)` sets `halving-time`, `halving-status`. 
+`renderHalvingHeight` `remaining=0`, `halving-time` `Halving block reached`, `halving-status` `Halving block reached`. 
 `renderHalvingHeight` when remaining=0 `halving-estimated...`. 
 `progressPercent = (state.progress * 100)`. 
 `halving-percent` `.text(progressPercent.toFixed(1)+'%')`; `fmtNum` integer would round; `.toFixed(1)`. 

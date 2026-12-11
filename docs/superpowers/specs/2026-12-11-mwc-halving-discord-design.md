@@ -64,7 +64,7 @@ isHalving = position == 0 && h > 0
 - Event key `${targetHeight}:${milestoneKey}` where `milestoneKey` is `10000`, `5000`, `1000`, `500`, `100`, `10`, or `halving`. Retain all keys; no need pruning because there are at most seven per halving.
 - If renderer sees `remaining=0`, show `Halving block reached`; after `h` advances, count toward `target=h + remaining`, with `remaining` recomputed for current `h`.
 - Invalid `h`: reject negative, fractional, non-number, unsafe integer, `NaN`, infinity; render error, do not silently convert invalid API to `0`.
-- Estimated seconds `remaining * 120`; `formatDuration(seconds)` returns `0`, seconds/minutes/hours/days with padded components and correct singular/plural or a compact `Dd HH:mm:ss`. Discord uses same formatting.
+- Estimated seconds `remaining * 120`; `formatDuration(0)='0s'`; positive integer durations render compact `Dd HH:mm:ss`. Discord uses same formatting.
 - `renderTick()` counts local elapsed time between API refreshes but recalibrates whenever `renderHalvingHeight(validHeight)` receives chain data; it never claims an exact block timestamp. Clamp displayed remaining time at `0`. Stop local rendering cleanly when halving is reached until chain data advances.
 
 ### Discord payload
