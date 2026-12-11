@@ -349,6 +349,8 @@ test('validateHeight accepts nonnegative safe integers; derived halving targets 
   assert.equal(H.validateHeight(0), 0);
   assert.equal(H.validateHeight(1), 1);
   assert.equal(H.validateHeight(N), N);
+  assert.equal(H.validateHeight(Number.MAX_SAFE_INTEGER), Number.MAX_SAFE_INTEGER);
+  assert.equal(H.validateHeight(Number.MAX_SAFE_INTEGER - 1), Number.MAX_SAFE_INTEGER - 1);
 
   // Number.MAX_SAFE_INTEGER itself is a safe height, but h + remaining cannot
   // be represented as a safe next-halving target.
