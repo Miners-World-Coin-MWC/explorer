@@ -74,6 +74,16 @@ node --check tools/discord-halving.js
 
 Serve the unchanged static site with `python -m http.server`, open `http://127.0.0.1:8000`, and check the **MWC reward halving** card on mainnet, approximate countdown, progress, invalid/API-error states, light/dark, responsive layout, and console. Shared `formatDuration(0) === '0s'`, local countdown `left===0` shows `Waiting for halving block…`, and **`Halving block reached`** requires actual `remainingBlocks === 0`, not only the local estimate reaching zero. Unit tests inject fake API/Discord responses; no real Discord message is sent. A real test POST requires explicitly authorized test-webhook access.
 
+### Test a real Discord alert
+
+To verify the end-to-end Discord delivery before relying on scheduled runs:
+
+1. Add the webhook URL as a GitHub repository **Actions secret named `DISCORD_WEBHOOK_URL`** (see setup above).
+2. Go to the **Actions** tab → **MWC halving Discord alerts** → **Run workflow** → select the `mwc-halving-discord` branch → **Run workflow**.
+3. To force a test alert regardless of the current block height, run the workflow with the repository variable **`FORCE_TEST_ALERT=1`** (or set it as a repository secret). This sends a `MWC halving block reached` embed at block `300000` to your webhook.
+4. Confirm the embed appears in your Discord channel, then merge `mwc-halving-discord` into `main` so scheduled `*/5 * * * *` checks run on the default branch.
+
+
 ## What changed in this version
 - New design system in `css/style.css` (tokens for dark/light, one accent colour, Inter + JetBrains Mono)
 - Cleaner navigation (Wallets / Network / Ecosystem / API), network switcher pill, theme toggle that
