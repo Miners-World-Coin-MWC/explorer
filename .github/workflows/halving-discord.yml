@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+    inputs:
+      force_test_alert:
+        description: 'Force a test halving alert at block 300000 regardless of current chain height'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -34,6 +40,7 @@ jobs:
         if: success()
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          FORCE_TEST_ALERT: ${{ github.event.inputs.force_test_alert == 'true' && '1' || '' }}
         run: node tools/discord-halving.js
       - name: Persist notified checkpoints
         if: always() && steps.update.outcome == 'success' && !cancelled()
