@@ -1,4 +1,6 @@
 {
   "version": 1,
-  "notified": []
+  "notified": [
+    "300000:halving"
+  ]
 }
