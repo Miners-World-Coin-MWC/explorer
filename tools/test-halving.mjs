@@ -501,14 +501,16 @@ test('buildDiscordPayload renders exact halving contract', () => {
     embeds: [
       {
         title: 'MWC halving block reached',
-        description: 'Block **300000** is a 300,000-block reward-halving checkpoint.',
+        description: 'Block **300000** is a 300,000-block reward-halving checkpoint. Next halving at **600000**.',
         color: 0xF5A524,
         fields: [
           { name: 'Current block', value: '300000', inline: true },
           { name: 'Halving block', value: '300000', inline: true },
           { name: 'Blocks remaining', value: '0', inline: true },
           { name: 'Checkpoint', value: 'Halving block', inline: true },
-          { name: 'Estimated time remaining', value: 'Halving block reached', inline: false },
+          { name: 'Next halving block', value: '600000', inline: true },
+          { name: 'Blocks to next halving', value: '300000', inline: true },
+          { name: 'Estimated time remaining', value: '416d 16:00:00 (at 120s/block)', inline: false },
         ],
         timestamp: TIMESTAMP,
         footer: { text: 'MinersWorldCoin · api.minersworld.org' },
