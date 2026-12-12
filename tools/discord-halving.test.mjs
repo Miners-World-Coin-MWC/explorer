@@ -254,3 +254,24 @@ test('concurrent run() calls serialize and do not duplicate or lose keys', async
         assert.deepEqual((await run({ ...options, fetchImpl: fake })).sent, []);
     } finally { await cleanup(temp); }
 });
+
+test('FORCE_TEST_ALERT sends a halving alert regardless of block height', async () => {
+    const temp = await tempState();
+    const sent = [];
+    try {
+        const options = { stateFile: temp.file, webhookUrl: WEBHOOK, now: () => TIMESTAMP };
+        const fake = async (url, optionsArg) => {
+            if (String(url).startsWith('https://discord.example/')) {
+                sent.push(JSON.parse(optionsArg.body));
+                return discordOk();
+            }
+            throw new Error('unexpected API call');
+        };
+        const result = await run({ ...options, forceTest: true, fetchImpl: fake });
+        assert.deepEqual(result.sent, ['300000:halving']);
+        assert.equal(sent.length, 1);
+        assert.equal(sent[0].content, '<@&1467596681989193790>');
+        assert.equal(sent[0].embeds[0].title, 'MWC halving block reached');
+        assert.deepEqual((await readState(temp.file)).notified, ['300000:halving']);
+    } finally { await cleanup(temp); }
+});

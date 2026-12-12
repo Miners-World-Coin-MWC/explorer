@@ -129,21 +129,39 @@ async function withRunLock(stateFile, task) {
     });
 }
 
+const FORCE_TEST_ALERT_ENV = 'FORCE_TEST_ALERT';
+const FORCE_TEST_HEIGHT = 300000;
+const FORCE_TEST_EVENT_KEY = FORCE_TEST_HEIGHT + ':halving';
+
 async function run(options = {}) {
     const fetchImpl = options.fetchImpl || fetch;
     const stateFile = options.stateFile || STATE_FILE;
     const webhookUrl = options.webhookUrl === undefined ? process.env[WEBHOOK_URL_ENV] : options.webhookUrl;
     const now = options.now || (() => new Date().toISOString());
+    const forceTest = options.forceTest === undefined
+        ? process.env[FORCE_TEST_ALERT_ENV] === '1' || process.env[FORCE_TEST_ALERT_ENV] === 'true'
+        : options.forceTest;
 
     return withRunLock(stateFile, async () => {
-        const currentHeight = options.currentHeight === undefined
-            ? await fetchCurrentHeight(fetchImpl)
-            : H.validateHeight(options.currentHeight);
+        let currentHeight;
+        if (forceTest) {
+            currentHeight = H.validateHeight(FORCE_TEST_HEIGHT);
+        } else if (options.currentHeight === undefined) {
+            currentHeight = await fetchCurrentHeight(fetchImpl);
+        } else {
+            currentHeight = H.validateHeight(options.currentHeight);
+        }
 
         const state = await readState(stateFile);
         const notified = new Set(state.notified);
-        const due = H.getDueAlerts(currentHeight, Array.from(notified));
+        let due = H.getDueAlerts(currentHeight, Array.from(notified));
         const sent = [];
+
+        if (forceTest) {
+            due = [{ kind: 'halving', targetHeight: FORCE_TEST_HEIGHT, milestoneKey: 'halving',
+                milestone: null, currentHeight: FORCE_TEST_HEIGHT, blocksRemaining: 0,
+                key: H.eventKey(FORCE_TEST_HEIGHT, 'halving') }];
+        }
 
         if (due.length === 0) return { sent, skipped: [] };
         if (typeof webhookUrl !== 'string' || webhookUrl.trim() === '') throw new TypeError(WEBHOOK_URL_ENV + ' is required when checkpoints are due');
