@@ -49,7 +49,7 @@ node tools/integration-gameasset.mjs    # live chain + live registry end-to-end
 
 The existing home page shows a live **MWC reward-halving countdown** on mainnet MWC. It reads `GET https://api.minersworld.org/info`, uses `result.blocks`, and counts toward every **300,000-block** halving. The time remaining is approximate at MWC's **120-second target block time**, not a guaranteed wall-clock timestamp. Invalid chain data and API errors are shown instead of `0`. Testnet shows a mainnet-only message.
 
-Discord checkpoints are sent when blocks remaining before halving reaches **50,000**, **25,000**, **10,000**, **5,000**, **1,000**, **500**, **100**, **10**, or **0 (the halving block)**. Each event is an embedded Discord message pinging role **`1467596681989193790`**; no other mentions are allowed. The webhook secret is read only from **`DISCORD_WEBHOOK_URL`** and must never be committed.
+Discord checkpoints are sent when blocks remaining before halving reaches **50,000**, **25,000**, **10,000**, **5,000**, **1,000**, **500**, **100**, **10**, or **0 (the halving block)**. Each event is an embedded Discord message pinging role **`1467596681989193790`**; no other mentions are allowed. When the halving block itself is reached, the embed also shows the **next halving block** and estimated time to it (all 64 halvings occur every 300,000 blocks). The webhook secret is read only from **`DISCORD_WEBHOOK_URL`** and must never be committed.
 
 ### Discord + GitHub Actions setup
 

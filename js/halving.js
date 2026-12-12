@@ -151,13 +151,31 @@
             !isFinite(new Date(eventTimestamp).getTime())) throw new TypeError('invalid timestamp');
 
         var checkpoint = isApproaching ? event.milestone + ' blocks remaining' : 'Halving block';
+        var nextTargetHeight = targetHeight + HALVING_INTERVAL;
         var estimated = isApproaching
             ? formatDuration(blocksRemaining * TARGET_BLOCK_TIME_SECONDS) + ' (at 120s/block)'
-            : 'Halving block reached';
+            : formatDuration(HALVING_INTERVAL * TARGET_BLOCK_TIME_SECONDS) + ' (at 120s/block)';
         var description = isApproaching
             ? 'Current block **' + currentHeight + '**. Block **' + targetHeight + '** is **' + blocksRemaining +
                 '** blocks away. **' + event.milestone + '**-block checkpoint reached.'
-            : 'Block **' + targetHeight + '** is a 300,000-block reward-halving checkpoint.';
+            : 'Block **' + targetHeight + '** is a 300,000-block reward-halving checkpoint. Next halving at **' +
+                nextTargetHeight + '**.';
+
+        var fields = [
+            { name: 'Current block', value: String(currentHeight), inline: true },
+            { name: 'Halving block', value: String(targetHeight), inline: true },
+            { name: 'Blocks remaining', value: String(blocksRemaining), inline: true },
+            { name: 'Checkpoint', value: checkpoint, inline: true }
+        ];
+        if (!isApproaching) {
+            fields.push(
+                { name: 'Next halving block', value: String(nextTargetHeight), inline: true },
+                { name: 'Blocks to next halving', value: String(HALVING_INTERVAL), inline: true }
+            );
+        }
+        fields.push(
+            { name: 'Estimated time remaining', value: estimated, inline: false }
+        );
 
         return {
             content: '<@&' + DISCORD_ROLE_ID + '>',
@@ -165,13 +183,7 @@
                 title: isApproaching ? 'MWC halving in ' + blocksRemaining + ' blocks' : 'MWC halving block reached',
                 description: description,
                 color: 0xF5A524,
-                fields: [
-                    { name: 'Current block', value: String(currentHeight), inline: true },
-                    { name: 'Halving block', value: String(targetHeight), inline: true },
-                    { name: 'Blocks remaining', value: String(blocksRemaining), inline: true },
-                    { name: 'Checkpoint', value: checkpoint, inline: true },
-                    { name: 'Estimated time remaining', value: estimated, inline: false }
-                ],
+                fields: fields,
                 timestamp: eventTimestamp,
                 footer: { text: 'MinersWorldCoin · api.minersworld.org' }
             }],
